@@ -1,6 +1,8 @@
 import Groq from 'groq-sdk';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { htmlDocument, isHttpUrl } from '../../lib/checks.mjs';
+
 const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
@@ -30,12 +32,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    try {
-      new URL(adUrl);
-      new URL(landingUrl);
-    } catch {
+    if (!isHttpUrl(adUrl) || !isHttpUrl(landingUrl)) {
       return NextResponse.json(
-        { error: 'Please enter valid URLs (including https://)' },
+        { error: 'Please enter valid http or https URLs' },
         { status: 400 }
       );
     }
@@ -98,15 +97,7 @@ Generate the HTML now:`;
       temperature: 0.4,
     });
 
-    let htmlContent = pageGeneration.choices[0]?.message?.content || '';
-
-    // Clean up the HTML (remove markdown code blocks if present)
-    htmlContent = htmlContent.replace(/```html\n?/g, '').replace(/```\n?/g, '').trim();
-
-    // Ensure it starts with DOCTYPE
-    if (!htmlContent.toLowerCase().startsWith('<!doctype')) {
-      htmlContent = '<!DOCTYPE html>\n' + htmlContent;
-    }
+    const htmlContent = htmlDocument(pageGeneration.choices[0]?.message?.content || '');
 
     // Generate a unique filename
     const timestamp = Date.now();
